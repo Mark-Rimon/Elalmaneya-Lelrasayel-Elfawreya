@@ -320,7 +320,7 @@ export function authenticate_session(
     const user_id         : number    = select_account(username).user_id
     
     const check_statement : Statement = prepSQL('check_session.sql');
-    const check_result    : RunResult = check_statement.run({token, user_id});
+    const check_result    : RunResult | unknown = check_statement.get({token, user_id});
     
     if(!check_result){
         return false;

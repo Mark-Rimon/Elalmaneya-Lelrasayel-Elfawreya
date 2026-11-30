@@ -6,8 +6,7 @@ import { io
        , local_ip
        , print_network_addresses } from './definition.js';
 import { readSQL                 } from './handleSQL.js';
-import { Socket                  } from 'socket.io';
-
+import {                        } from './user_functionality.js';
 //Print the docker bridge ip for backend       
 server.listen(PORT, "0.0.0.0", () => {       
    console.log(`Server running on http://${local_ip}:${PORT}`);
@@ -42,10 +41,14 @@ app.get("/api/messages", (_req, res) => {
     res.json(messages);
 
 });
-
-
-io.on('connection', (socket: Socket) => {
-    console.log(`socket: ${socket} says hi`);
+/*
+=========================================================================
+---SOCKET_TESTING---
+=========================================================================
+*/
+io.on('connection', (socket) => {
+    console.log(`${socket.id} says hi`);
+    socket.on('disconnect', (reason) => {
+        console.log(`${socket.id} left because ${reason}`);
+    });
 });
-
-
