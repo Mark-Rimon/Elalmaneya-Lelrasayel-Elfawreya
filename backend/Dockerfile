@@ -16,6 +16,10 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
 
+ENV DB_PATH=/data/app.db
+ENV SCHEMA_PATH=/app/DB/schema.sql
+ENV DROP_PATH=/app/DB/drop.sql
+
 
 COPY DB ./DB
 

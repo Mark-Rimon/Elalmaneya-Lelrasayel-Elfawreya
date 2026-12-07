@@ -5,7 +5,7 @@ import { Server } from 'socket.io';
 import os from 'node:os';
 
 export const db = new Database(
-    "messages.db"
+    process.env.DATABASE_PATH ?? "messages.db"
 );
 
 export const app = express();

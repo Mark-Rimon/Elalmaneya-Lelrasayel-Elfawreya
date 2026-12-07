@@ -3,8 +3,9 @@
 ---IMPORTS---
 ==========================================================================
 */
-import { io } from "./definition.js";
-import { Socket } from "socket.io";
+import { io           } from "./definition.js";
+import { Socket       } from "socket.io";
+import { send_message } from './message_functionality.js';
 /*
 ==========================================================================
 ---MESSAGE_LISTENERS---
@@ -13,7 +14,14 @@ import { Socket } from "socket.io";
 export function message_listeners(socket : Socket){ 
 
     socket.on('send_message', (data) => {
+        console.log('I SENT A MESSAGE!!!');
         
+        send_message(
+            data.sender_id
+        ,   data.chatroom_id
+        ,   data.content
+        );
+
     });
 
     socket.on('edit_message', (data) => {

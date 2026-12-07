@@ -21,4 +21,4 @@ export function prepSQL(path: string): Statement {
     return db.prepare(
         readSQL(path)
     );
-}
+};

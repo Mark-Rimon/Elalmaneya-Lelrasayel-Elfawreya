@@ -1,6 +1,7 @@
 {
   "dependencies": {
-    "argon2": "^0.45.2"
+    "argon2": "^0.45.2",
+    "socket.io-client": "^4.2.0"
   },
   "devDependencies": {
     "@eslint-react/eslint-plugin": "^5.30.6",

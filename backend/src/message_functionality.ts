@@ -41,7 +41,7 @@ send_message:
         //the user id of whoever is sending the message
         //it cannot be 0 or missing
 
-    ,   chatroom_ID : number
+    ,   chatroom_id : number
         //the id of the chatroom the message is sent to
         //it cannot be 0 or missing
 
@@ -206,16 +206,16 @@ import { prepSQL } from './handleSQL.js';
 ---SEND_MESSAGE---
 ==========================================================================
 */
-export function send_message(sender_id: number, chatroom_ID: number, content: string): void {
+export function send_message(sender_id: number, chatroom_id: number, content: string): void {
     // Checks whether the parameters are valid and throws an error if they aren't
-    if (!sender_id || !chatroom_ID || !content) {
+    if (!sender_id || !chatroom_id || !content) {
         throw new Error('Invalid parameters'); // will have to catch error elsewhere (in frontend perhaps)
     }
 
     //Define the message in message table then add it to exchange table
     const createMessage = db.transaction(() => {
         const membership = prepSQL('check_chatroom_membership.sql').get({
-            chatroom_id: chatroom_ID,
+            chatroom_id: chatroom_id,
             member_id: sender_id
         });
 
@@ -231,7 +231,7 @@ export function send_message(sender_id: number, chatroom_ID: number, content: st
 
         prepSQL('exchange_message.sql').run({
             message_id: message.lastInsertRowid,
-            chatroom_id: chatroom_ID
+            chatroom_id: chatroom_id
         });
     });
 
