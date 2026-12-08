@@ -1,20 +1,26 @@
-import { HashRouter as Router,Routes,Route } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route } from 'react-router-dom'
+import { AuthProvider } from './state/AuthContext.jsx'
+import Layout from './Pages/Layout.jsx'
 import Login from './Pages/Login.jsx'
 import Home from './Pages/Home.jsx'
-import Settings  from './Pages/Settings.jsx';
-import Layout from './Pages/Layout.jsx';
-export default function App() {
- return(
-  <Router>
-    <Routes>
-      <Route element ={<Layout/>}>
-        <Route path= '/' element = {<Home/>}/>
-        <Route path= '/settings' element = {<Settings/>}/>
-        <Route path= '/login' element = {<Login/>}/>
-      </Route>
-    </Routes>
-  </Router>
-  
- );
-}
+import Settings from './Pages/Settings.jsx'
+import Stats from './Pages/Stats.jsx'
 
+// HashRouter keeps URLs like  http://192.168.1.5:5173/#/c/3  so no server-side routing is needed.
+export default function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<Layout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/c/:id" element={<Home />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/stats" element={<Stats />} />
+          </Route>
+        </Routes>
+      </Router>
+    </AuthProvider>
+  )
+}
