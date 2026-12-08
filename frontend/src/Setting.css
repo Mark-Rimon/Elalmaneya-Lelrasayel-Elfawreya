@@ -1,0 +1,10 @@
+.settings-container{
+   width: 700px;
+  height: 350px;
+  display:flex;
+  flex-direction: column;
+  margin: auto;
+  margin-top: 200px;
+  background-color: #d1caca;
+  padding-bottom: 30px;
+}

@@ -1,7 +1,14 @@
-
 body {
   margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+
 .home,
 .settings,
 .login {
@@ -10,16 +17,16 @@ body {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  color: #000000;
+  color: #ffffff;
 }
 .home {
-  background-color: #ff0000; 
+  background-color: #8a0017; 
 }
 .settings {
-  background-color: #00ff00;
+  background-color: #017a3c;
 }
 .login {
-  background-color: #0000ff;
+  background-color: #001E3F;
 }
 .navbar {
   position: fixed;
