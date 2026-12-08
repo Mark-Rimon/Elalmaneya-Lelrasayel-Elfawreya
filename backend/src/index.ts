@@ -26,32 +26,13 @@ print_network_addresses();
 
 /*
 =========================================================================
----TESTING_SECTION---
+---MIDDLEWARE---
 =========================================================================
 */
 app.get("/", (_req, res) => {
   res.json({ message: 'Hello World!'});
 });
-/*
-register_new_user({
-    username: 'mark-rimon'
-,   password: 'Mark_12345'
-,   nickname: 'Mark'
-});
-*/
-/*
-const test_token : string = await log_in(
-    'mark-rimon'
-,   'Mark_12345'
-);
 
-create_chatroom({
-    creator_username : 'mark-rimon'
-,   name             : 'best chatroom ever!!!'
-}
-, test_token   
-);
-*/
 app.get("/api/users", (_req, res) => {
 
     const users = db
@@ -102,7 +83,36 @@ app.get("/api/sessions", (_req, res) => {
 });
 /*
 =========================================================================
----SOCKET_TESTING---
+---LOGIN_ROUTE---
+=========================================================================
+*/
+app.post('/login', async (req, res) => {
+    //TODO: Wrap this in a try/catch later
+    
+    const username : string = req.body.username;
+    const password : string = req.body.password;
+
+    const token = await log_in(username, password);
+
+    res.cookie('remember_me', token, {
+        httpOnly : true
+    ,   maxAge   : (1000 * 3600 * 24 * 365 * 1) //swap the 1 with how many years you want it to remember you 
+    ,   secure   : false //for now
+    ,   sameSite : 'lax'
+    });
+    
+    /*  
+        unfortunately setting maxAge to Number.MAX_VALUE breaks stuff 
+        because it tries adding the current time to the max value
+        so unfortunately we can't have the app remember you for
+        ~1e308 milliseconds (truly unfortunate)
+    */
+
+    res.json('Successfully logged in!') //yay
+});
+/*
+=========================================================================
+---SOCKET_ROUTE---
 =========================================================================
 */
 io.on('connection', (socket) => {
@@ -115,7 +125,7 @@ io.on('connection', (socket) => {
 
     socket.on('disconnect', (reason) => {
         
-        
         console.log(`${socket.id} left because ${reason}`);
+
     });
 });

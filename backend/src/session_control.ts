@@ -155,9 +155,12 @@ export async function log_in(
     username : string
 ,   password : string
 )            : Promise<string>
-{
+{   
+    username = username.toLowerCase().trim();
+
     if(!(await authenticate_user(username, password))){
         throw new Error("incorrect password/username");
+        //TODO: an incorrect password/username returns another error not this, fix that.
     }
 
     const user_id          : number    = select_account(username).user_id;
@@ -176,6 +179,8 @@ export function log_out(
 ,   token    : string
 )            : number
 {
+
+    username = username.toLowerCase().trim();
 
     if(!authenticate_session(username, token)){
         throw new Error("invalid token");
@@ -200,6 +205,8 @@ export function log_all_out(
 ,   token    : string
 )            : number
 {
+
+    username = username.toLowerCase().trim();
 
     if(!authenticate_session(username, token)){
         throw new Error("invalid token");

@@ -298,7 +298,7 @@ export function validate_username(
 */
 export function create_session(
     user_id : number
-)
+)           : string
 {
     const token            : string    = crypto.randomBytes(32).toString('hex');
 
