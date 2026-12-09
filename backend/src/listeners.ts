@@ -14,13 +14,11 @@ import { send_message } from './message_functionality.js';
 export function message_listeners(socket : Socket){ 
 
     socket.on('send_message', (data) => {
-        console.log('I SENT A MESSAGE!!!');
-        
-        send_message(
-            data.sender_id
-        ,   data.chatroom_id
-        ,   data.content
-        );
+        send_message({
+            sender_id   : data.sender_id,
+            chatroom_id : data.chatroom_id,
+            content     : data.content
+        });
 
     });
 
