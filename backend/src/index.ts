@@ -100,7 +100,7 @@ app.post('/login', async (req, res) => {
     ,   secure   : false //for now
     ,   sameSite : 'lax'
     });
-    
+
     /*  
         unfortunately setting maxAge to Number.MAX_VALUE breaks stuff 
         because it tries adding the current time to the max value
