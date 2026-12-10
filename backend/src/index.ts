@@ -11,6 +11,7 @@ import { message_listeners
        , chatroom_listeners      } from './listeners.js';
 import { register_new_user       } from './user_functionality.js';
 import { log_in                  } from './session_control.js';
+import { authenticate_session    } from './authentication.js';
 
 //Print the docker bridge ip for backend       
 server.listen(PORT, "0.0.0.0", () => {       
@@ -112,43 +113,44 @@ app.post('/login', async (req, res) => {
 });
 /*
 =========================================================================
----SOCKET_ROUTE---
+---SOCKET_AUTHENTICATION---
 =========================================================================
 */
 io.use((socket, next) => {
+    const cookie_header : string | undefined = socket.handshake.headers.cookie;
 
-    const cookie_header = socket.handshake.headers.cookie;
-
-    //Extract remember_me from the cookie header
-    const remember_me = cookie_header
-        ?.split(';')
-        .map(cookie => cookie.trim())
-        .find(cookie => cookie.startsWith('remember_me='))
-        ?.slice('remember_me='.length);
-
-    if (!remember_me) {
+    if(!cookie_header){
         return next(new Error('Authentication required'));
     }
 
-    //Look up the user associated with this session token
-    const authenticated_user = db.prepare(`
-        SELECT User.user_id, User.username
-        FROM Session
-        JOIN User ON Session.user_id = User.user_id
-        WHERE Session.token = ?
-    `).get(decodeURIComponent(remember_me)) as
-        { user_id: number; username: string } | undefined;
+    const remember_cookie : string | undefined = cookie_header
+        .split(';')
+        .map(cookie => cookie.trim())
+        .find(cookie => cookie.startsWith('remember_me='));
 
-    if (!authenticated_user) {
+    if(!remember_cookie){
+        return next(new Error('Authentication required'));
+    }
+
+    const token : string = decodeURIComponent(
+        remember_cookie.slice('remember_me='.length)
+    );
+
+    const user_id : number | null = authenticate_session(token);
+
+    if(user_id === null){
         return next(new Error('Invalid session'));
     }
 
-    //Attach the authenticated user to the socket
-    socket.data.user = authenticated_user;
+    socket.data.user_id = user_id;
 
     next();
 });
-
+/*
+=========================================================================
+---SOCKET_ROUTE---
+=========================================================================
+*/
 io.on('connection', (socket) => {
 
     //Test connection message
