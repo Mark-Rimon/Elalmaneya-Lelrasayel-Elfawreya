@@ -359,7 +359,7 @@ function get_authenticated_user_id(username: string, token: string): number {
     }
 
     const user_id = select_account(normalized_username).user_id;
-    if (!authenticate_session(normalized_username, token)) {
+    if (authenticate_session(token) === null) {
         throw new Error('Invalid session');
     }
 

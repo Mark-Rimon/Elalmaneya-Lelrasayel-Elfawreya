@@ -182,7 +182,7 @@ export function log_out(
 
     username = username.toLowerCase().trim();
 
-    if(!authenticate_session(username, token)){
+    if(authenticate_session(token) === null){
         throw new Error("invalid token");
     };
 
@@ -208,7 +208,7 @@ export function log_all_out(
 
     username = username.toLowerCase().trim();
 
-    if(!authenticate_session(username, token)){
+    if(authenticate_session(token) === null){
         throw new Error("invalid token");
     };
 
