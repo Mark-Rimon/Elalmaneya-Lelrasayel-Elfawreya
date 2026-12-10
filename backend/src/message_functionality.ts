@@ -284,7 +284,7 @@ export function send_message(
         throw new Error('Invalid parameters'); // will have to catch error elsewhere (in frontend perhaps)
     }
 
-    createMessage(sender_id, chatroom_id, content);
+    createMessage(chatroom_id, sender_id, content);
 
 }
 /*
