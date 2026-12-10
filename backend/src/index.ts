@@ -115,6 +115,40 @@ app.post('/login', async (req, res) => {
 ---SOCKET_ROUTE---
 =========================================================================
 */
+io.use((socket, next) => {
+
+    const cookie_header = socket.handshake.headers.cookie;
+
+    //Extract remember_me from the cookie header
+    const remember_me = cookie_header
+        ?.split(';')
+        .map(cookie => cookie.trim())
+        .find(cookie => cookie.startsWith('remember_me='))
+        ?.slice('remember_me='.length);
+
+    if (!remember_me) {
+        return next(new Error('Authentication required'));
+    }
+
+    //Look up the user associated with this session token
+    const authenticated_user = db.prepare(`
+        SELECT User.user_id, User.username
+        FROM Session
+        JOIN User ON Session.user_id = User.user_id
+        WHERE Session.token = ?
+    `).get(decodeURIComponent(remember_me)) as
+        { user_id: number; username: string } | undefined;
+
+    if (!authenticated_user) {
+        return next(new Error('Invalid session'));
+    }
+
+    //Attach the authenticated user to the socket
+    socket.data.user = authenticated_user;
+
+    next();
+});
+
 io.on('connection', (socket) => {
 
     //Test connection message

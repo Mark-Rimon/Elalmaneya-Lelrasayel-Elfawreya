@@ -124,35 +124,30 @@ authenticate_session:
 
     INPUT:
 
-        username : string
-        //do not prompt the user for their username pull it from the db instead
         token : string
-        //the session token to validate the user
         //do not prompt the user for their token (they don't even memorise it)
         //instead pull it from their browser cookie
 
     OUTPUT:
 
-        confirmation : boolean
+        user_id : number
         //whether the token matches a session token in our database or not
 
     EXAMPLE:
 
         validate_session(
-           'mark-rimon'
         ,  'right_token' 
         )
 
-        //returns true
+        //returns 1 (mark-rimon's user id)
 
     EXAMPLE2:
 
         validate_session(
-            'mark-rimon'
-        ,   'wrong_token'
+           'wrong_token'
         )
 
-        //returns false
+        //returns 0
 
     EXPECTED_ERROR:
 
@@ -162,57 +157,6 @@ authenticate_session:
         )
 
     REASON: no session found
-
-authenticate_session:
-
-    SUMMARY:
-        
-        similar to validate_user validate session is an intermediate function
-        that you call for security reason, only instead of validating the user using their password
-        it validates the user using their session's token, this means it quietly takes the cookie from their browser
-        and uses it to double check they're logged in (without needing to prompt the user)
-
-    INPUT:
-
-        username : string
-        //do not prompt the user for their username pull it from the db instead
-        token : string
-        //the session token to validate the user
-        //do not prompt the user for their token (they don't even memorise it)
-        //instead pull it from their browser cookie
-
-    OUTPUT:
-
-        confirmation : boolean
-        //whether the token matches a session token in our database or not
-
-    EXAMPLE:
-
-        validate_session(
-           'mark-rimon'
-        ,  'right_token' 
-        )
-
-        //returns true
-
-    EXAMPLE2:
-
-        validate_session(
-            'mark-rimon'
-        ,   'wrong_token'
-        )
-
-        //returns false
-
-    EXPECTED_ERROR:
-
-        validate_session(
-            'im-logged-out'
-        ,   'token'
-        )
-
-    REASON: no session found
-
 ======================================================================================================================================================
 */
 /*
@@ -313,17 +257,16 @@ export function create_session(
 =========================================================================
 */
 export function authenticate_session(
-    username : string
-,   token    : string
-)            : boolean
+    token : string
+)            : number | null
 {
-    const user_id         : number    = select_account(username).user_id
-    
     const check_statement : Statement = prepSQL('check_session.sql');
-    const check_result    : RunResult | unknown = check_statement.get({token, user_id});
-    
+    const check_result    : { user_id : number } | undefined =
+        check_statement.get({token}) as { user_id : number } | undefined;
+
     if(!check_result){
-        return false;
+        return null;
     }
-    return true;
+
+    return check_result.user_id;
 }
