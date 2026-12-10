@@ -165,8 +165,7 @@ authenticate_session:
 =========================================================================
 */
 import { SelectedUser } from "./interfaces.js";
-import { Statement
-       , RunResult    } from "better-sqlite3";
+import { Statement    } from "better-sqlite3";
 import { prepSQL      } from "./handleSQL.js";
 import   crypto         from 'node:crypto';
 import { verify       } from 'argon2';

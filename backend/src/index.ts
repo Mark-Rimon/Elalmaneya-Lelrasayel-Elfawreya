@@ -5,7 +5,7 @@ import { io
        , PORT          
        , local_ip
        , print_network_addresses } from './definition.js';
-import { readSQL                 } from './handleSQL.js'; //this import will sit unused until we decide to nuke the database
+//import { readSQL                 } from './handleSQL.js'; //this import will sit unused until we decide to nuke the database
 import { message_listeners
        , chatroom_listeners      } from './listeners.js';
 import { log_in                  } from './session_control.js';
