@@ -40,7 +40,9 @@ CREATE TABLE IF NOT EXISTS ChatroomCreation (
 CREATE TABLE IF NOT EXISTS Message (
     message_id INTEGER PRIMARY KEY AUTOINCREMENT
 ,   sender_id INTEGER
+,   client_id TEXT NOT NULL
 ,   content TEXT NOT NULL
+,   UNIQUE (sender_id, client_id)
 ,   FOREIGN KEY (sender_id) REFERENCES User(user_id) ON DELETE SET NULL
 );
 

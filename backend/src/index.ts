@@ -1,4 +1,3 @@
-import { create_chatroom } from './chatroom_functionality.js';
 import { io 
        , db
        , app
@@ -6,12 +5,12 @@ import { io
        , PORT          
        , local_ip
        , print_network_addresses } from './definition.js';
-import { readSQL                 } from './handleSQL.js';
+import { readSQL                 } from './handleSQL.js'; //this import will sit unused until we decide to nuke the database
 import { message_listeners
        , chatroom_listeners      } from './listeners.js';
-import { register_new_user       } from './user_functionality.js';
 import { log_in                  } from './session_control.js';
 import { authenticate_session    } from './authentication.js';
+import { join_user_chatrooms     } from './chatroom_socket.js';
 
 //Print the docker bridge ip for backend       
 server.listen(PORT, "0.0.0.0", () => {       
@@ -31,8 +30,8 @@ print_network_addresses();
 =========================================================================
 */
 app.get("/", (_req, res) => {
-  res.json({ message: 'Hello World!'});
-});
+  res.json({ message: 'Server Metrics Should be added here soon'});
+}); //TODO: Add server metrics here
 
 app.get("/api/users", (_req, res) => {
 
@@ -156,8 +155,12 @@ io.on('connection', (socket) => {
     //Test connection message
     console.log(`${socket.id} says hi`);
     
+    join_user_chatrooms(socket);
+
     message_listeners(socket);
     chatroom_listeners(socket);
+
+
 
     socket.on('disconnect', (reason) => {
         
