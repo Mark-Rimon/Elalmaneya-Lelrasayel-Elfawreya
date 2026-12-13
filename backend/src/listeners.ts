@@ -46,18 +46,15 @@ export function message_listeners(socket : Socket){
         },
         acknowledge?: (response: SendMessageResponse) => void
     ) => {
+    
+        let result: ReturnType<typeof send_message>;
+    
         try {
-            const result = send_message({
+            result = send_message({
                 sender_id   : socket.data.user_id,
                 chatroom_id : data.chatroom_id,
                 client_id   : data.client_id,
                 content     : data.content
-            });
-    
-            acknowledge?.({
-                ok      : true,
-                message : result.message,
-                created : result.created
             });
         }
         catch (error) {
@@ -69,7 +66,27 @@ export function message_listeners(socket : Socket){
                     ? error.message
                     : 'An unknown error occurred'
             });
+    
+            return;
         }
+    
+        if (result.created) {
+            try {
+                socket.to(`chatroom:${result.message.chatroom_id}`).emit(
+                    'new_message',
+                    result.message
+                );
+            }
+            catch (error) {
+                console.error('Failed to broadcast new message:', error);
+            }
+        }
+    
+        acknowledge?.({
+            ok      : true,
+            message : result.message,
+            created : result.created
+        });
     });
 
     socket.on('edit_message', (data) => {
