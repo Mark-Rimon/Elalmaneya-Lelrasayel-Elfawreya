@@ -44,9 +44,10 @@ export interface NewChatroom {
 };
 
 export interface Message {
-    readonly message_id: number;
-    readonly sender_id:  number;
-    content:             string;
+    readonly message_id : number;
+    sender_id           : number;
+    client_id           : string;
+    content:              string;
 };
 
 export interface MessageExchange {

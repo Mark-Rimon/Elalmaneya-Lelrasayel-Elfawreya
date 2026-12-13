@@ -236,6 +236,23 @@ const createMessage = db.transaction((
         throw new Error('Sender is not a member of the chatroom');
     }
 
+    const existing_message = prepSQL('get_message_id_by_client_id.sql').get({
+        sender_id : sender_id,
+        client_id : client_id
+    }) as { message_id: number } | undefined;
+    
+    if (existing_message) {
+        const saved_message = prepSQL('get_message_details.sql').get({
+            message_id : existing_message.message_id
+        }) as MessageDetails | undefined;
+    
+        if (!saved_message) {
+            throw new Error('Failed to retrieve existing message');
+        }
+    
+        return saved_message;
+    }
+
     const message = prepSQL('create_message.sql').run({
         message_sender_id : sender_id,
         message_client_id : client_id,
@@ -289,6 +306,7 @@ const del = db.transaction((message_id) => {
 ---SEND_MESSAGE---
 ==========================================================================
 */
+
 export function send_message(
     {sender_id, chatroom_id, client_id, content}:
     {
