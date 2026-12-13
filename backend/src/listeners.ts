@@ -13,6 +13,22 @@ import { create_chatroom
        , set_chatroom_admin
        , edit_chatroom
        , delete_chatroom       } from './chatroom_functionality.js'
+import type { MessageDetails   } from './interfaces.js';
+/*
+==========================================================================
+---TYPES---
+==========================================================================
+*/
+
+type SendMessageResponse =
+    | {
+        ok      : true,
+        message : MessageDetails
+    }
+    | {
+        ok    : false,
+        error : string
+    };
 /*
 ==========================================================================
 ---MESSAGE_LISTENERS---
@@ -20,17 +36,36 @@ import { create_chatroom
 */
 export function message_listeners(socket : Socket){ 
 
-    socket.on('send_message', (data) => {
+    socket.on('send_message', (
+        data: {
+            chatroom_id : number,
+            client_id   : string,
+            content     : string
+        },
+        acknowledge?: (response: SendMessageResponse) => void
+    ) => {
         try {
-            send_message({
+            const message = send_message({
                 sender_id   : socket.data.user_id,
                 chatroom_id : data.chatroom_id,
                 client_id   : data.client_id,
                 content     : data.content
             });
+    
+            acknowledge?.({
+                ok      : true,
+                message : message
+            });
         }
         catch (error) {
             console.error('Failed to send message:', error);
+    
+            acknowledge?.({
+                ok    : false,
+                error : error instanceof Error
+                    ? error.message
+                    : 'An unknown error occurred'
+            });
         }
     });
 
