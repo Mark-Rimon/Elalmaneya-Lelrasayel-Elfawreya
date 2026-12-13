@@ -6,3 +6,6 @@ export const socket = io(`http://${window.location.hostname}:${PORT}`
         withCredentials: true
     }
 );
+socket.on('server_stats', (stats) => {
+    console.log('Server statistics:', stats);
+});

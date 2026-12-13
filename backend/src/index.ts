@@ -169,3 +169,33 @@ io.on('connection', (socket) => {
 
     });
 });
+/*
+=========================================================================
+---SERVER_STATISTICS---
+=========================================================================
+*/
+setInterval(() => {
+
+    const sockets = io.of('/').sockets;
+    const memory = process.memoryUsage();
+
+    const connected_user_ids = new Set(
+        [...sockets.values()].map(socket => socket.data.user_id)
+    );
+
+    io.emit('server_stats', {
+        connected_sockets : sockets.size,
+        connected_users   : connected_user_ids.size,
+
+        uptime_seconds : Math.floor(process.uptime()),
+
+        memory_usage_mb : {
+            rss       : Number((memory.rss / 1024 ** 2).toFixed(2)),
+            heap_used : Number((memory.heapUsed / 1024 ** 2).toFixed(2)),
+            heap_total: Number((memory.heapTotal / 1024 ** 2).toFixed(2))
+        },
+
+        timestamp : new Date().toISOString()
+    });
+
+}, 1000);
