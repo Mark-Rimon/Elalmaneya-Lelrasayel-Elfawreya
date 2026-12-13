@@ -219,13 +219,18 @@ import { MessageDetails } from './interfaces.js';
 ==========================================================================
 */
 
+type SendMessageResult = {
+    message : MessageDetails,
+    created : boolean
+};
+
 //Define the message in message table then add it to exchange table
 const createMessage = db.transaction((
     chatroom_id : number,
     sender_id   : number,
     client_id   : string,
     content     : string
-): MessageDetails => {
+): SendMessageResult => {
 
     const membership = prepSQL('check_chatroom_membership.sql').get({
         chatroom_id : chatroom_id,
@@ -250,7 +255,10 @@ const createMessage = db.transaction((
             throw new Error('Failed to retrieve existing message');
         }
     
-        return saved_message;
+        return {
+            message : saved_message,
+            created : false
+        };
     }
 
     const message = prepSQL('create_message.sql').run({
@@ -274,7 +282,10 @@ const createMessage = db.transaction((
         throw new Error('Failed to retrieve saved message');
     }
 
-    return saved_message;
+    return {
+        message : saved_message,
+        created : true
+    };;
 });
 
 //Edit the message content in the message table
@@ -314,7 +325,7 @@ export function send_message(
         chatroom_id : number,
         client_id   : string,
         content     : string
-    }): MessageDetails {
+    }): SendMessageResult {
 
     if (!sender_id || !chatroom_id || !client_id || !content) {
         throw new Error('Invalid parameters');

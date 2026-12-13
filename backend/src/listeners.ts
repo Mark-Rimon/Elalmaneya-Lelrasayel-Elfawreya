@@ -3,7 +3,7 @@
 ---IMPORTS---
 ==========================================================================
 */
-import { Socket                } from "socket.io";
+import type { Socket           } from "socket.io";
 import { edit_message
        , send_message
        , delete_message
@@ -23,12 +23,14 @@ import type { MessageDetails   } from './interfaces.js';
 type SendMessageResponse =
     | {
         ok      : true,
-        message : MessageDetails
+        message : MessageDetails,
+        created : boolean
     }
     | {
         ok    : false,
         error : string
     };
+
 /*
 ==========================================================================
 ---MESSAGE_LISTENERS---
@@ -45,7 +47,7 @@ export function message_listeners(socket : Socket){
         acknowledge?: (response: SendMessageResponse) => void
     ) => {
         try {
-            const message = send_message({
+            const result = send_message({
                 sender_id   : socket.data.user_id,
                 chatroom_id : data.chatroom_id,
                 client_id   : data.client_id,
@@ -54,7 +56,8 @@ export function message_listeners(socket : Socket){
     
             acknowledge?.({
                 ok      : true,
-                message : message
+                message : result.message,
+                created : result.created
             });
         }
         catch (error) {
