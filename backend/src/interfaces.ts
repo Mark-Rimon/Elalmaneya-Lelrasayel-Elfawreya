@@ -55,3 +55,15 @@ export interface MessageExchange {
     readonly exchange_date: string;
     readonly exchange_time: string;
 };
+
+export type MessageDetails = {
+    message_id    : number,
+    sender_id     : number | null,
+    client_id     : string,
+    content       : string,
+    username      : string | null,
+    nickname      : string | null,
+    chatroom_id   : number,
+    exchange_date : string,
+    exchange_time : string
+};

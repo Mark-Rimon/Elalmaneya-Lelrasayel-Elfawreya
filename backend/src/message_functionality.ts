@@ -209,9 +209,9 @@ delete_message:
 ---IMPORTS---
 ==========================================================================
 */
-import { db      } from './definition.js';
-import { prepSQL } from './handleSQL.js';
-
+import { db             } from './definition.js';
+import { prepSQL        } from './handleSQL.js';
+import { MessageDetails } from './interfaces.js';
 
 /*
 ==========================================================================
@@ -220,10 +220,16 @@ import { prepSQL } from './handleSQL.js';
 */
 
 //Define the message in message table then add it to exchange table
-const createMessage = db.transaction((chatroom_id: number, sender_id: number, client_id: string, content: string) => {
+const createMessage = db.transaction((
+    chatroom_id : number,
+    sender_id   : number,
+    client_id   : string,
+    content     : string
+): MessageDetails => {
+
     const membership = prepSQL('check_chatroom_membership.sql').get({
-        chatroom_id: chatroom_id,
-        member_id: sender_id
+        chatroom_id : chatroom_id,
+        member_id   : sender_id
     });
 
     if (!membership) {
@@ -231,15 +237,27 @@ const createMessage = db.transaction((chatroom_id: number, sender_id: number, cl
     }
 
     const message = prepSQL('create_message.sql').run({
-        message_sender_id: sender_id,
-        message_client_id: client_id,
-        message_content: content
+        message_sender_id : sender_id,
+        message_client_id : client_id,
+        message_content   : content
     });
 
+    const message_id = Number(message.lastInsertRowid);
+
     prepSQL('exchange_message.sql').run({
-        message_id: message.lastInsertRowid,
-        chatroom_id: chatroom_id
+        message_id  : message_id,
+        chatroom_id : chatroom_id
     });
+
+    const saved_message = prepSQL('get_message_details.sql').get({
+        message_id : message_id
+    }) as MessageDetails | undefined;
+
+    if (!saved_message) {
+        throw new Error('Failed to retrieve saved message');
+    }
+
+    return saved_message;
 });
 
 //Edit the message content in the message table
@@ -278,13 +296,13 @@ export function send_message(
         chatroom_id : number,
         client_id   : string,
         content     : string
-    }): void {
+    }): MessageDetails {
 
     if (!sender_id || !chatroom_id || !client_id || !content) {
         throw new Error('Invalid parameters');
     }
 
-    createMessage(chatroom_id, sender_id, client_id, content);
+    return createMessage(chatroom_id, sender_id, client_id, content);
 }
 /*
 ==========================================================================
