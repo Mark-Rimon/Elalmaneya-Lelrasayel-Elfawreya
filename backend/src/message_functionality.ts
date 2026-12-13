@@ -220,19 +220,19 @@ import { prepSQL } from './handleSQL.js';
 */
 
 //Define the message in message table then add it to exchange table
-const createMessage = db.transaction((chatroom_id: number, sender_id: number, content: string) => {
+const createMessage = db.transaction((chatroom_id: number, sender_id: number, client_id: string, content: string) => {
     const membership = prepSQL('check_chatroom_membership.sql').get({
         chatroom_id: chatroom_id,
         member_id: sender_id
     });
 
-    //If membership is null, the sender is not a member of the chatroom and we throw an error
     if (!membership) {
-        throw new Error('Sender is not a member of the chatroom'); // will have to catch error elsewhere (in frontend perhaps)
+        throw new Error('Sender is not a member of the chatroom');
     }
 
     const message = prepSQL('create_message.sql').run({
         message_sender_id: sender_id,
+        message_client_id: client_id,
         message_content: content
     });
 
@@ -272,20 +272,19 @@ const del = db.transaction((message_id) => {
 ==========================================================================
 */
 export function send_message(
-    {sender_id, chatroom_id, content}: 
+    {sender_id, chatroom_id, client_id, content}:
     {
-        sender_id: number, 
-        chatroom_id: number, 
-        content: string
+        sender_id   : number,
+        chatroom_id : number,
+        client_id   : string,
+        content     : string
     }): void {
-        
-    // Checks whether the parameters are valid and throws an error if they aren't
-    if (!sender_id || !chatroom_id || !content) {
-        throw new Error('Invalid parameters'); // will have to catch error elsewhere (in frontend perhaps)
+
+    if (!sender_id || !chatroom_id || !client_id || !content) {
+        throw new Error('Invalid parameters');
     }
 
-    createMessage(chatroom_id, sender_id, content);
-
+    createMessage(chatroom_id, sender_id, client_id, content);
 }
 /*
 ==========================================================================

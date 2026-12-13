@@ -21,12 +21,17 @@ import { create_chatroom
 export function message_listeners(socket : Socket){ 
 
     socket.on('send_message', (data) => {
-        send_message({
-            sender_id   : data.sender_id,
-            chatroom_id : data.chatroom_id,
-            content     : data.content
-        });
-
+        try {
+            send_message({
+                sender_id   : socket.data.user_id,
+                chatroom_id : data.chatroom_id,
+                client_id   : data.client_id,
+                content     : data.content
+            });
+        }
+        catch (error) {
+            console.error('Failed to send message:', error);
+        }
     });
 
     socket.on('edit_message', (data) => {
