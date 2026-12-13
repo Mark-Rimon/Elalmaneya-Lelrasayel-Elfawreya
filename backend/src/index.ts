@@ -155,6 +155,7 @@ io.on('connection', (socket) => {
     //Test connection message
     console.log(`${socket.id} says hi`);
     
+    socket.join(`user:${socket.data.user_id}`);
     join_user_chatrooms(socket);
 
     message_listeners(socket);

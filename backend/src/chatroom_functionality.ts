@@ -354,12 +354,15 @@ import { db                   } from './definition.js'
 */
 function get_authenticated_user_id(username: string, token: string): number {
     const normalized_username = username.trim().toLowerCase();
+
     if (!normalized_username || !token) {
         throw new Error('Username and session token are required');
     }
 
     const user_id = select_account(normalized_username).user_id;
-    if (authenticate_session(token) === null) {
+    const authenticated_user_id = authenticate_session(token);
+
+    if (authenticated_user_id !== user_id) {
         throw new Error('Invalid session');
     }
 
@@ -441,7 +444,7 @@ export function add_chatroom_member(
     token: string,
     chatroom_id: number,
     member_username: string
-)   : void 
+)   : number 
 {
     const requester_id = get_authenticated_user_id(requester_username, token);
     const member_id = select_account(member_username.trim().toLowerCase()).user_id;
@@ -463,9 +466,12 @@ export function add_chatroom_member(
             member_id,
             admin_permission: 0
         });
+
+
     });
 
     add_member_transaction();
+    return member_id;
 }
 
 /*

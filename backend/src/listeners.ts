@@ -14,6 +14,7 @@ import { create_chatroom
        , edit_chatroom
        , delete_chatroom       } from './chatroom_functionality.js'
 import type { MessageDetails   } from './interfaces.js';
+import { io                    } from './definition.js';
 /*
 ==========================================================================
 ---TYPES---
@@ -127,13 +128,29 @@ export function chatroom_listeners(socket : Socket) {
     });
     
     
-    socket.on('add_chatroom_member', (data) =>{
-        add_chatroom_member(
-            data.requester_username
-        ,   data.token
-        ,   data.chatroom_id
-        ,   data.member_username
-        );
+    socket.on('add_chatroom_member', (data) => {
+        try {
+            const member_id = add_chatroom_member(
+                data.requester_username,
+                data.token,
+                data.chatroom_id,
+                data.member_username
+            );
+    
+            const user_room = `user:${member_id}`;
+            const chatroom_room = `chatroom:${data.chatroom_id}`;
+    
+            // Join every connected socket belonging to the new member
+            io.in(user_room).socketsJoin(chatroom_room);
+    
+            // Notify every connected socket belonging to the new member
+            io.to(user_room).emit('chatroom_added', {
+                chatroom_id: data.chatroom_id
+            });
+        }
+        catch (error) {
+            console.error('Failed to add chatroom member:', error);
+        }
     });
     
     
