@@ -40,10 +40,10 @@ export default function Login() {
           <defs><path id="ring" d="M100,100 m-72,0 a72,72 0 1,1 144,0 a72,72 0 1,1 -144,0" /></defs>
           <circle cx="100" cy="100" r="92" />
           <circle cx="100" cy="100" r="58" />
-          <text><textPath href="#ring" textLength="440" lengthAdjust="spacing">Instant messages · Delivered in real time ·</textPath></text>
+          <text><textPath href="#ring" textLength="440" lengthAdjust="spacing"> أرقي جودة خدمة توصيل الرسائل الفورية. ! إحذروا التقليد ! واو</textPath></text>
           <path d="M72 100l20 20 38-42" />
         </svg>
-        <p className="auth-tag">Elalmaneya lel-Rasayel el-Fawreya</p>
+        <p className="auth-tag">الشركة الامانية تقدم لكم</p>
       </section>
 
       <form className="auth-card" onSubmit={submit} noValidate>
