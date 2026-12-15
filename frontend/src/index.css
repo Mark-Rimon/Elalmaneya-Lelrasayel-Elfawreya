@@ -209,3 +209,5 @@ input:focus, textarea:focus { outline: none; border-color: var(--ink-3); box-sha
 @media (prefers-reduced-motion: reduce) {
   .conn-up .conn-dot { animation: none; }
 }
+
+.msg-mine .msg-author { color: inherit; opacity: 0.8; }

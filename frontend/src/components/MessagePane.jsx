@@ -86,7 +86,7 @@ export default function MessagePane({ roomId }) {
           const mine = m.sender_id === user.user_id
           return (
             <div key={r.key} className={`msg ${mine ? 'msg-mine' : 'msg-theirs'}`}>
-              {!mine && group && <span className="msg-author">{m.sender_nickname || m.sender_username || 'Someone'}</span>}
+              <span className="msg-author">{mine ? 'You' : (m.sender_nickname || m.sender_username || 'Someone')}</span>
               <p>{m.content}</p>
               <time dateTime={m.sent_at}>{formatTime(m.sent_at)}</time>
             </div>
