@@ -11,7 +11,8 @@ import { useAuth } from './AuthContext.jsx'
  *   NO LOSS       -> every send is kept in an "outbox" until the server confirms it.
  *                    The outbox is saved in localStorage, so it survives refresh/offline.
  *   RECONNECT SYNC-> every time the socket (re)connects we ask the server for everything
- *                    newer than the last message we hold, for every chatroom.
+ *                    newer than the last HISTORY answer, for every chatroom. (Live messages do
+ *                    not move that mark, so one arriving early cannot hide older missed ones.)
  */
 const ChatContext = createContext(null)
 
@@ -84,6 +85,7 @@ export function ChatProvider({ children }) {
   useEffect(() => { stateRef.current = state }, [state]) // handlers read the latest state through this ref
   const activeRef = useRef(null) // chatroom currently on screen
   const inflight = useRef(new Set()) // client_ids being sent right now (stops double sends)
+  const syncedRef = useRef({}) // chatroom id -> newest message_id received from history
 
   // keep the outbox on disk
   useEffect(() => {
@@ -94,11 +96,11 @@ export function ChatProvider({ children }) {
     dispatch({ type: 'merge', roomId, messages, meId: user.user_id, countUnread: countUnread && activeRef.current !== roomId })
   }, [user.user_id])
 
-  /** Ask the server for everything newer than what we already hold. */
+  /** Ask the server for everything newer than the last history answer. */
   const syncRoom = useCallback(async (roomId, countUnread = false) => {
-    const held = stateRef.current.messages[roomId] ?? []
-    const lastId = held.length ? held[held.length - 1].message_id : 0
-    const rows = await api.getMessages(roomId, lastId)
+    const after = syncedRef.current[roomId] // undefined the first time
+    const rows = await api.getMessages(roomId, after)
+    syncedRef.current[roomId] = rows.length ? rows[rows.length - 1].message_id : after ?? 0
     if (rows.length) merge(roomId, rows, countUnread)
     else if (!stateRef.current.messages[roomId]) dispatch({ type: 'merge', roomId, messages: [], meId: user.user_id, countUnread: false })
   }, [merge, user.user_id])
@@ -153,9 +155,11 @@ export function ChatProvider({ children }) {
       }),
     ]
     api.connect()
+    // a send that timed out while we stayed connected is retried every 5 seconds
+    const retryTimer = setInterval(() => { if (api.isConnected()) flushOutbox() }, 5000)
     // Load the chat list right away over HTTP; the socket 'connection' event will sync + flush again.
     if (!api.isConnected()) syncAll().catch(() => {})
-    return () => { offs.forEach((off) => off()); api.disconnect() }
+    return () => { clearInterval(retryTimer); offs.forEach((off) => off()); api.disconnect() }
   }, [syncAll, flushOutbox, merge, syncRoom])
 
   const send = useCallback((chatroomId, content) => {
@@ -176,7 +180,7 @@ export function ChatProvider({ children }) {
     activeRef.current = roomId
     if (roomId == null) return
     dispatch({ type: 'read', roomId })
-    if (!stateRef.current.messages[roomId]) syncRoom(roomId).catch(() => {})
+    if (syncedRef.current[roomId] === undefined) syncRoom(roomId).catch(() => {})
   }, [syncRoom])
 
   const createRoom = useCallback(async ({ name, bio, usernames }) => {

@@ -40,7 +40,7 @@ a { color: inherit; }
 .splash { height: 100%; display: grid; place-items: center; font-family: var(--font-display); font-size: 2rem; color: var(--ink); }
 
 /* ---------- shared controls ---------- */
-input, textarea {
+input, textarea, select {
   width: 100%;
   padding: 12px 14px;
   border: 1.5px solid var(--line);

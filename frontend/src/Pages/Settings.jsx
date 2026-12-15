@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import { getProtocol, setProtocol } from '../api/real.js'
 import { useAuth } from '../state/AuthContext.jsx'
 import { IconBack } from '../components/Icons.jsx'
 
@@ -45,6 +46,12 @@ export default function Settings() {
     navigate('/login', { replace: true })
   }
 
+  // reload so the app reconnects using the chosen protocol
+  function changeProtocol(e) {
+    setProtocol(e.target.value)
+    window.location.reload()
+  }
+
   const note = (m) => m && <p className={m.ok ? 'form-ok' : 'form-error'} role={m.ok ? 'status' : 'alert'}>{m.text}</p>
 
   return (
@@ -84,6 +91,18 @@ export default function Settings() {
           {note(pwMsg)}
           <button className="btn btn-primary">Change password</button>
         </form>
+
+        {api.mode === 'real' && (
+          <section className="card form">
+            <h2>Connection</h2>
+            <label>Messaging protocol
+              <select defaultValue={getProtocol()} onChange={changeProtocol}>
+                <option value="socketio">Socket.IO (WebSocket)</option>
+                <option value="http">HTTP + Server-Sent Events</option>
+              </select>
+            </label>
+          </section>
+        )}
 
         <section className="card form">
           <h2>Session</h2>

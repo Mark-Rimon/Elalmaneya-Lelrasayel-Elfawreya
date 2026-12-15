@@ -1,12 +1,14 @@
 /*
  * REAL API: talks to the Express + Socket.IO backend.
  *
- * Two transports are used on purpose (this is the "two application-layer
- * protocols" part of the grading sheet):
- *   1. HTTP + JSON (REST)       -> login, register, history, settings
- *   2. Socket.IO (WebSocket)    -> live messages, live server stats
- *
- * The exact routes/events the backend must provide are listed in BACKEND_CONTRACT.md.
+ * Messages can travel over TWO application-layer protocols (chosen in Settings):
+ *   1. 'socketio' -> Socket.IO over WebSocket: we emit 'send_message' and the server
+ *                    answers with an acknowledgement; it pushes 'new_message' events.
+ *   2. 'http'     -> HTTP + Server-Sent Events: each message is a POST with a JSON body;
+ *                    the server pushes events down one long-lived GET /api/events.
+ * Both carry the same JSON fields, so users on different protocols can still chat.
+ * Accounts, chat lists and history always use HTTP + JSON.
+ * The server side of these routes is in backend/src/routes.ts and listeners.ts.
  */
 import { io } from 'socket.io-client'
 import { ApiError, createEmitter } from './emitter.js'
@@ -15,10 +17,27 @@ const PORT = 3000
 const BASE = `http://${window.location.hostname}:${PORT}` // same host the page was loaded from, so phones on the Wi-Fi work
 const bus = createEmitter()
 let socket = null
+let stream = null // the SSE connection, used instead of the socket in 'http' mode
 let me = null // remembered after login/me() so we can attach sender_id
 
+const PROTOCOL_KEY = 'elm_protocol'
+export const getProtocol = () => (localStorage.getItem(PROTOCOL_KEY) === 'http' ? 'http' : 'socketio')
+export const setProtocol = (value) => localStorage.setItem(PROTOCOL_KEY, value)
+
+// how long the last 50 sends took (send -> server confirmation), shown on the stats page
+const sendTimes = []
+function recordSendTime(started) {
+  sendTimes.push(performance.now() - started)
+  if (sendTimes.length > 50) sendTimes.shift()
+}
+function withLatency(stats) {
+  if (!sendTimes.length) return stats
+  const average = sendTimes.reduce((sum, t) => sum + t, 0) / sendTimes.length
+  return { ...stats, avg_latency_ms: Number(average.toFixed(1)) }
+}
+
 /** fetch wrapper: always sends the cookie, always returns parsed JSON or throws ApiError. */
-async function request(method, path, body) {
+async function request(method, path, body, signal) {
   let res
   try {
     res = await fetch(BASE + path, {
@@ -26,6 +45,7 @@ async function request(method, path, body) {
       credentials: 'include', // needed so the httpOnly "remember_me" cookie is sent
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
+      signal,
     })
   } catch {
     throw new ApiError('Cannot reach the server. Check that you are on the same Wi-Fi as the laptop.', 0)
@@ -45,8 +65,9 @@ function normalizeMessage(m) {
     message_id: m.message_id,
     chatroom_id: m.chatroom_id,
     sender_id: m.sender_id,
-    sender_username: m.sender_username ?? null,
-    sender_nickname: m.sender_nickname ?? null,
+    // the server calls these username / nickname on messages
+    sender_username: m.sender_username ?? m.username ?? null,
+    sender_nickname: m.sender_nickname ?? m.nickname ?? null,
     content: m.content,
     sent_at: m.sent_at ?? (m.exchange_date ? `${m.exchange_date}T${m.exchange_time}Z` : new Date().toISOString()),
     client_id: m.client_id ?? null,
@@ -62,8 +83,7 @@ export const api = {
     try {
       await request('POST', '/login', { username, password })
     } catch (e) {
-      // The backend currently answers a wrong password with a 500. Show a useful text anyway.
-      if (e.status === 401 || e.status === 500) throw new ApiError('Incorrect username or password.', 401)
+      if (e.status === 401) throw new ApiError('Incorrect username or password.', 401)
       throw e
     }
     me = await request('GET', '/api/me')
@@ -100,36 +120,75 @@ export const api = {
 
   // ---------- chatrooms + history (HTTP) ----------
   listChatrooms: () => request('GET', '/api/chatrooms/mine'),
-  async getMessages(chatroomId, afterId = 0) {
-    const rows = await request('GET', `/api/chatrooms/${chatroomId}/messages?after_id=${afterId}`)
+  // no afterId = first load (newest 200). With afterId = everything missed since then.
+  async getMessages(chatroomId, afterId) {
+    const query = afterId === undefined ? '' : `?after_id=${afterId}`
+    const rows = await request('GET', `/api/chatrooms/${chatroomId}/messages${query}`)
     return rows.map(normalizeMessage)
   },
   createChatroom: ({ name, bio }) => request('POST', '/api/chatrooms', { name, bio }),
   addMember: (chatroomId, username) => request('POST', `/api/chatrooms/${chatroomId}/members`, { username }),
-  getStats: () => request('GET', '/api/stats'),
+  getStats: async () => withLatency(await request('GET', '/api/stats')),
 
-  // ---------- live (Socket.IO) ----------
+  // ---------- live (Socket.IO or HTTP + SSE) ----------
   connect() {
-    if (socket) return
+    if (socket || stream) return
+
+    if (getProtocol() === 'http') {
+      // the browser reconnects an EventSource by itself after a network drop
+      stream = new EventSource(`${BASE}/api/events`, { withCredentials: true })
+      stream.onopen = () => bus.emit('connection', true)
+      stream.onerror = () => bus.emit('connection', false)
+      const listen = (name, fn) => stream.addEventListener(name, (e) => fn(JSON.parse(e.data)))
+      listen('new_message', (m) => bus.emit('new_message', normalizeMessage(m)))
+      listen('chatroom_added', (room) => bus.emit('chatroom_added', room))
+      listen('server_stats', (s) => bus.emit('stats', withLatency(s)))
+      return
+    }
+
     socket = io(BASE, { withCredentials: true }) // auto-reconnects by itself
     socket.on('connect', () => bus.emit('connection', true))
     socket.on('disconnect', () => bus.emit('connection', false))
     socket.on('new_message', (m) => bus.emit('new_message', normalizeMessage(m)))
     socket.on('chatroom_added', (room) => bus.emit('chatroom_added', room))
-    socket.on('server_stats', (s) => bus.emit('stats', s))
+    socket.on('server_stats', (s) => bus.emit('stats', withLatency(s)))
   },
   disconnect() {
     socket?.disconnect()
     socket = null
+    stream?.close()
+    stream = null
     bus.emit('connection', false)
   },
-  isConnected: () => Boolean(socket?.connected),
+  isConnected: () => Boolean(socket?.connected) || stream?.readyState === 1, // 1 = EventSource.OPEN
 
   /**
    * Send one message and wait for the server's acknowledgement.
    * client_id lets the server ignore a retry of something it already saved (no duplicates).
    */
   sendMessage(chatroomId, content, clientId) {
+    const started = performance.now()
+
+    if (getProtocol() === 'http') {
+      if (stream?.readyState !== 1) return Promise.reject(new ApiError('Not connected.', 0))
+      return request(
+        'POST',
+        `/api/chatrooms/${chatroomId}/messages`,
+        { content, client_id: clientId },
+        AbortSignal.timeout(5000),
+      ).then(
+        (saved) => {
+          recordSendTime(started)
+          return normalizeMessage(saved)
+        },
+        (e) => {
+          // 4xx = the server refused it; anything else is retried later
+          if (e.status >= 400 && e.status < 500) throw new ApiError(e.message, e.status, 'rejected')
+          throw e
+        },
+      )
+    }
+
     return new Promise((resolve, reject) => {
       if (!socket?.connected) return reject(new ApiError('Not connected.', 0))
       socket.timeout(5000).emit(
@@ -138,6 +197,7 @@ export const api = {
         (err, res) => {
           if (err) return reject(new ApiError('No answer from the server.', 0)) // timeout -> retry later
           if (res && res.ok === false) return reject(new ApiError(res.error || 'Message rejected.', 400, 'rejected'))
+          recordSendTime(started)
           resolve(res?.message ? normalizeMessage(res.message) : null)
         },
       )

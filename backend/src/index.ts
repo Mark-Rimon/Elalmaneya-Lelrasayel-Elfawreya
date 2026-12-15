@@ -5,7 +5,9 @@ import { io
        , PORT          
        , local_ip
        , print_network_addresses } from './definition.js';
-//import { readSQL                 } from './handleSQL.js'; //this import will sit unused until we decide to nuke the database
+import { readSQL                 } from './handleSQL.js';
+import { router, COOKIE_OPTIONS  } from './routes.js';
+import { broadcast_stats         } from './realtime.js';
 import { message_listeners
        , chatroom_listeners      } from './listeners.js';
 import { log_in                  } from './session_control.js';
@@ -20,18 +22,43 @@ server.listen(PORT, "0.0.0.0", () => {
 //print the network address to connect to from other devices
 print_network_addresses();
 
-//update schema if something's new
-//db.exec(readSQL('drop.sql'));
-//db.exec(readSQL('schema.sql'));
+//create any missing tables (safe on every start: CREATE TABLE IF NOT EXISTS keeps the data)
+//db.exec(readSQL('drop.sql')); //uncomment only to wipe the database
+db.exec(readSQL('schema.sql'));
 
 /*
 =========================================================================
 ---MIDDLEWARE---
 =========================================================================
 */
+//CORS: the page comes from port 5173 and calls port 3000, so the browser
+//needs permission to send our cookie across the two ports
+app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    }
+    if (req.method === 'OPTIONS') { res.sendStatus(204); return; }
+    next();
+});
+
+//health check (the live numbers are at GET /api/stats once logged in)
 app.get("/", (_req, res) => {
-  res.json({ message: 'Server Metrics Should be added here soon'});
-}); //TODO: Add server metrics here
+  res.json({ message: 'Elalmaneya server is running' });
+});
+
+//accounts, chatrooms, messages, SSE and statistics
+app.use(router);
+
+//the four routes below dump whole tables (including session tokens),
+//so they only work when the server is started with DEBUG_ROUTES=true
+app.use(['/api/users', '/api/chatrooms', '/api/messages', '/api/sessions'], (_req, res, next) => {
+    if (process.env.DEBUG_ROUTES !== 'true') { res.sendStatus(404); return; }
+    next();
+});
 
 app.get("/api/users", (_req, res) => {
 
@@ -87,19 +114,21 @@ app.get("/api/sessions", (_req, res) => {
 =========================================================================
 */
 app.post('/login', async (req, res) => {
-    //TODO: Wrap this in a try/catch later
-    
-    const username : string = req.body.username;
-    const password : string = req.body.password;
 
-    const token = await log_in(username, password);
+    const username : string = String(req.body?.username ?? '');
+    const password : string = String(req.body?.password ?? '');
 
-    res.cookie('remember_me', token, {
-        httpOnly : true
-    ,   maxAge   : (1000 * 3600 * 24 * 365 * 1) //swap the 1 with how many years you want it to remember you 
-    ,   secure   : false //for now
-    ,   sameSite : 'lax'
-    });
+    let token : string;
+    try {
+        token = await log_in(username, password);
+    }
+    catch {
+        //same answer for unknown user and wrong password
+        res.status(401).json({ error : 'Incorrect username or password.' });
+        return;
+    }
+
+    res.cookie('remember_me', token, COOKIE_OPTIONS);
 
     /*  
         unfortunately setting maxAge to Number.MAX_VALUE breaks stuff 
@@ -174,28 +203,5 @@ io.on('connection', (socket) => {
 ---SERVER_STATISTICS---
 =========================================================================
 */
-setInterval(() => {
-
-    const sockets = io.of('/').sockets;
-    const memory = process.memoryUsage();
-
-    const connected_user_ids = new Set(
-        [...sockets.values()].map(socket => socket.data.user_id)
-    );
-
-    io.emit('server_stats', {
-        connected_sockets : sockets.size,
-        connected_users   : connected_user_ids.size,
-
-        uptime_seconds : Math.floor(process.uptime()),
-
-        memory_usage_mb : {
-            rss       : Number((memory.rss / 1024 ** 2).toFixed(2)),
-            heap_used : Number((memory.heapUsed / 1024 ** 2).toFixed(2)),
-            heap_total: Number((memory.heapTotal / 1024 ** 2).toFixed(2))
-        },
-
-        timestamp : new Date().toISOString()
-    });
-
-}, 1000);
+//the numbers are collected in realtime.ts and pushed once a second
+setInterval(broadcast_stats, 1000);

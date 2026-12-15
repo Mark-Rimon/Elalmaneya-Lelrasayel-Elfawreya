@@ -5,15 +5,16 @@ import { IconBack } from '../components/Icons.jsx'
 
 /*
  * Live server metrics (grading item: "Server provides real-time metrics").
- * Numbers come from the socket event 'server_stats' (pushed about once a second).
+ * Numbers come from the 'server_stats' event (Socket.IO or SSE, about once a second).
  * If the socket is quiet we also poll GET /api/stats every 2 seconds as a fallback.
  * Unknown/missing fields are simply hidden, so the backend can add more metrics freely.
  */
 const LABELS = {
   active_connections: ['Connected clients', ''],
+  connected_users: ['Users online', ''],
   total_messages: ['Messages stored', ''],
   messages_per_sec: ['Messages per second', '/s'],
-  avg_latency_ms: ['Average latency', ' ms'],
+  avg_latency_ms: ['Your average send time', ' ms'], // measured on this device
   uptime_s: ['Server uptime', ' s'],
 }
 const HISTORY = 60
