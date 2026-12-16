@@ -8,3 +8,5 @@ export const IconPulse = () => <svg {...base}><path d="M3 12h4l3-8 4 16 3-8h4" /
 export const IconUserPlus = () => <svg {...base}><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
 export const IconClose = () => <svg {...base}><path d="M18 6L6 18M6 6l12 12" /></svg>
 export const IconDown = () => <svg {...base}><path d="M12 5v14M5 12l7 7 7-7" /></svg>
+
+export const IconNetwork = () => <svg {...base}><circle cx="5" cy="6" r="2" /><circle cx="19" cy="6" r="2" /><circle cx="12" cy="18" r="2" /><path d="M7 7.5l3.5 8M17 7.5l-3.5 8M7 6h10" /></svg>

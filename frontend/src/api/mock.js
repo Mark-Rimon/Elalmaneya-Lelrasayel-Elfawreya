@@ -203,6 +203,8 @@ export const api = {
     save(db)
     broadcast({ type: 'chatroom_added', user_id: target.user_id, room: roomView(db, room) })
   },
+  async runNetworkBenchmark() { throw new ApiError('Network benchmarking requires the real backend. Start the app with VITE_MOCK disabled.', 0) },
+
   async getStats() {
     const now = Date.now()
     while (recent.length && now - recent[0] > 10000) recent.shift()

@@ -146,6 +146,8 @@ export function ChatProvider({ children }) {
         flushOutbox()
       }),
       api.on('new_message', (m) => {
+        // Keep automated benchmark traffic out of normal chat history/unread counts.
+        if (m.content?.startsWith('[Network benchmark]')) return
         if (!stateRef.current.rooms.some((r) => r.chatroom_id === m.chatroom_id)) syncAll().catch(() => {})
         merge(m.chatroom_id, [m], true)
       }),

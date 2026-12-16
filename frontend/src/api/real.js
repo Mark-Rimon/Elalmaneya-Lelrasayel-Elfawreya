@@ -36,6 +36,220 @@ function withLatency(stats) {
   return { ...stats, avg_latency_ms: Number(average.toFixed(1)) }
 }
 
+
+
+const waitForConnection = (promise, timeoutMs = 10000, label = 'connection') => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(`Timed out opening ${label}.`)), timeoutMs)
+  promise.then((value) => { clearTimeout(timer); resolve(value) }, (error) => { clearTimeout(timer); reject(error) })
+})
+
+function openBenchmarkSocket() {
+  // Disable automatic reconnection for benchmark clients: a failed load client
+  // should fail the test clearly instead of reconnecting in the background.
+  const client = io(BASE, {
+    withCredentials: true,
+    transports: ['websocket'],
+    reconnection: false,
+    timeout: 20000,
+  })
+  return waitForConnection(new Promise((resolve, reject) => {
+    client.once('connect', resolve)
+    client.once('connect_error', (error) => {
+      const detail = error?.message || 'Unknown Socket.IO connection error.'
+      reject(new Error(`Socket.IO connection failed: ${detail}`))
+    })
+  }), 20000, 'Socket.IO connection').then(() => client).catch((error) => {
+    client.disconnect()
+    throw error
+  })
+}
+
+const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
+
+async function openBenchmarkSse(onMessage = () => {}) {
+  const controller = new AbortController()
+  let response
+  try {
+    response = await waitForConnection(fetch(`${BASE}/api/events`, {
+      credentials: 'include',
+      headers: { Accept: 'text/event-stream' },
+      cache: 'no-store',
+      signal: controller.signal,
+    }), 10000, 'SSE stream')
+  } catch (error) {
+    controller.abort()
+    throw error
+  }
+  if (!response.ok || !response.body) {
+    controller.abort()
+    throw new Error(`Could not open SSE stream (${response.status}).`)
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let closed = false
+  const pump = async () => {
+    try {
+      while (!closed) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const blocks = buffer.split(/\r?\n\r?\n/)
+        buffer = blocks.pop() || ''
+        for (const block of blocks) {
+          const eventName = block.match(/^event:\s*(.+)$/m)?.[1]
+          const data = block.match(/^data:\s*(.+)$/m)?.[1]
+          if (eventName === 'new_message' && data) {
+            try { onMessage(JSON.parse(data)) } catch { /* ignore malformed event */ }
+          }
+        }
+      }
+    } catch (error) {
+      if (!closed && error.name !== 'AbortError') console.warn('Benchmark SSE stream ended:', error)
+    }
+  }
+  pump()
+  return {
+    close() {
+      closed = true
+      controller.abort()
+      reader.cancel().catch(() => {})
+    },
+  }
+}
+
+function waitForBenchmarkMessage(waiters, clientId) {
+  let timer
+  const promise = new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      waiters.delete(clientId)
+      reject(new Error('Timed out waiting for the receiving client.'))
+    }, 10000)
+    waiters.set(clientId, (message) => {
+      clearTimeout(timer)
+      waiters.delete(clientId)
+      resolve({ message, receivedAt: performance.now() })
+    })
+  })
+  return {
+    promise,
+    cancel() {
+      clearTimeout(timer)
+      waiters.delete(clientId)
+    },
+  }
+}
+
+function benchmarkSummary(samples) {
+  const sorted = [...samples].sort((a, b) => a - b)
+  return {
+    average_ms: Number((samples.reduce((sum, value) => sum + value, 0) / samples.length).toFixed(2)),
+    p95_ms: Number(sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2)),
+    min_ms: Number(sorted[0].toFixed(2)),
+    max_ms: Number(sorted[sorted.length - 1].toFixed(2)),
+    samples: samples.length,
+  }
+}
+
+async function runProtocolCase(protocol, extraClients, chatroomId, onProgress, caseIndex) {
+  const waiters = new Map()
+  const samples = []
+  const sockets = []
+  let senderSocket = null
+  let receiverSocket = null
+  let senderSse = null
+  let receiverSse = null
+
+  const receive = (message) => {
+    if (message?.client_id && waiters.has(message.client_id)) waiters.get(message.client_id)(message)
+  }
+
+  try {
+    if (protocol === 'socketio') {
+      senderSocket = await openBenchmarkSocket()
+      receiverSocket = await openBenchmarkSocket()
+      receiverSocket.on('new_message', receive)
+    } else {
+      senderSse = await openBenchmarkSse()
+      receiverSse = await openBenchmarkSse(receive)
+    }
+
+    // Use Socket.IO connections as background load clients for both cases. This avoids
+    // browser per-origin EventSource connection limits while keeping the tested message
+    // delivery path (Socket.IO vs HTTP POST + SSE) independent.
+    let connectedLoadClients = 0
+    // Open load connections gradually rather than launching 10/50 handshakes
+    // at once. This avoids a connection burst on the browser, Docker bridge,
+    // and Node server, while keeping every established client connected for
+    // the full measurement phase.
+    for (let index = 0; index < extraClients; index += 1) {
+      let client
+      try {
+        client = await openBenchmarkSocket()
+      } catch (error) {
+        throw new Error(`Could not establish load connection ${index + 1}/${extraClients}: ${error.message}`)
+      }
+      sockets.push(client)
+      connectedLoadClients += 1
+      onProgress({ stage: 'connecting', protocol, extraClients, completed: connectedLoadClients, total: extraClients, caseIndex })
+      // A small pause spaces out handshakes without materially changing the
+      // steady-state load measured by the subsequent 100 messages.
+      if (index < extraClients - 1) await pause(100)
+    }
+
+    for (let i = 0; i < 100; i += 1) {
+      const randomPart = window.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)
+      const clientId = `benchmark-${Date.now()}-${caseIndex}-${i}-${randomPart}`
+      const receipt = waitForBenchmarkMessage(waiters, clientId)
+      const started = performance.now()
+      const content = `[Network benchmark] ${protocol} sample ${i + 1}/100`
+
+      try {
+      if (protocol === 'socketio') {
+        await new Promise((resolve, reject) => {
+          senderSocket.timeout(10000).emit('send_message', {
+            chatroom_id: chatroomId,
+            client_id: clientId,
+            content,
+          }, (error, result) => {
+            if (error) reject(new Error('Socket.IO send acknowledgement timed out.'))
+            else if (result?.ok === false) reject(new Error(result.error || 'Socket.IO message rejected.'))
+            else resolve()
+          })
+        })
+      } else {
+        const response = await fetch(`${BASE}/api/chatrooms/${chatroomId}/messages`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ client_id: clientId, content }),
+        })
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}))
+          throw new Error(body.error || `HTTP send failed (${response.status}).`)
+        }
+      }
+
+      const arrival = await receipt.promise
+      samples.push(arrival.receivedAt - started)
+      } catch (error) {
+        receipt.cancel()
+        throw error
+      }
+      onProgress({ stage: 'running', protocol, extraClients, completed: i + 1, total: 100, caseIndex })
+    }
+    return { protocol, extra_clients: extraClients, ...benchmarkSummary(samples) }
+  } finally {
+    senderSocket?.disconnect()
+    receiverSocket?.disconnect()
+    senderSse?.close()
+    receiverSse?.close()
+    sockets.forEach((socket) => socket.disconnect())
+    waiters.clear()
+  }
+}
+
 /** fetch wrapper: always sends the cookie, always returns parsed JSON or throws ApiError. */
 async function request(method, path, body, signal) {
   let res
@@ -129,6 +343,24 @@ export const api = {
   createChatroom: ({ name, bio }) => request('POST', '/api/chatrooms', { name, bio }),
   addMember: (chatroomId, username) => request('POST', `/api/chatrooms/${chatroomId}/members`, { username }),
   getStats: async () => withLatency(await request('GET', '/api/stats')),
+  async runNetworkBenchmark(onProgress = () => {}) {
+    const rooms = await request('GET', '/api/chatrooms/mine')
+    let room = rooms.find((item) => item.name === 'Network Benchmark')
+    if (!room) room = await request('POST', '/api/chatrooms', { name: 'Network Benchmark', bio: 'Dedicated room for network performance tests.' })
+
+    const results = []
+    const cases = [
+      ['socketio', 5], ['socketio', 10], ['socketio', 25],
+      ['http+sse', 5], ['http+sse', 10], ['http+sse', 25],
+    ]
+    for (let index = 0; index < cases.length; index += 1) {
+      const [protocol, extraClients] = cases[index]
+      onProgress({ stage: 'starting', protocol, extraClients, completed: 0, total: 100, caseIndex: index, casesTotal: cases.length })
+      const result = await runProtocolCase(protocol, extraClients, room.chatroom_id, onProgress, index)
+      results.push(result)
+    }
+    return { results, chatroomName: room.name, messagesPerCase: 100 }
+  },
 
   // ---------- live (Socket.IO or HTTP + SSE) ----------
   connect() {

@@ -6,7 +6,7 @@ import Avatar, { displayName } from './Avatar.jsx'
 import ConnectionBadge from './ConnectionBadge.jsx'
 import Dialog from './Dialog.jsx'
 import MemberPicker from './MemberPicker.jsx'
-import { IconPlus, IconPulse, IconSettings } from './Icons.jsx'
+import { IconPlus, IconPulse, IconSettings, IconNetwork } from './Icons.jsx'
 import { listTime } from '../lib/format.js'
 
 /** Left column: app name, shortcuts, and the list of chats (newest activity first). */
@@ -31,6 +31,7 @@ export default function ChatList() {
         <nav className="head-actions" aria-label="Shortcuts">
           <button type="button" className="icon-btn" onClick={() => setCreating(true)} aria-label="New chat"><IconPlus /></button>
           <Link className="icon-btn" to="/stats" aria-label="Server stats"><IconPulse /></Link>
+          <Link className="icon-btn" to="/network-stats" aria-label="Network stats"><IconNetwork /></Link>
           <Link className="icon-btn" to="/settings" aria-label="Settings"><IconSettings /></Link>
         </nav>
       </header>

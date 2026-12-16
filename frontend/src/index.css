@@ -211,3 +211,25 @@ input:focus, textarea:focus { outline: none; border-color: var(--ink-3); box-sha
 }
 
 .msg-mine .msg-author { color: inherit; opacity: 0.8; }
+/* ---------- network benchmark ---------- */
+.network-page-body { max-width: 980px; }
+.network-intro { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.network-intro p { margin: 8px 0 0; color: var(--muted); }
+.benchmark-progress, .benchmark-results, .benchmark-notes { display: flex; flex-direction: column; gap: 12px; }
+.benchmark-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.benchmark-progress h2, .benchmark-results h2, .benchmark-notes h2, .network-intro h2 { font-size: 1.15rem; }
+.benchmark-progress > p { margin: 0; }
+.progress-track { width: 100%; height: 12px; border-radius: 20px; background: #dfe5f0; overflow: hidden; }
+.progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--signal-deep); transition: width 180ms ease; }
+.table-scroll { width: 100%; overflow-x: auto; }
+.benchmark-table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 0.9rem; }
+.benchmark-table th, .benchmark-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: right; }
+.benchmark-table th:first-child, .benchmark-table td:first-child { text-align: left; }
+.benchmark-table thead { background: var(--paper); }
+.benchmark-table th { font-weight: 700; }
+.benchmark-notes ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 7px; }
+@media (max-width: 600px) {
+  .network-page-body { padding-left: 12px; padding-right: 12px; }
+  .network-intro, .benchmark-progress, .benchmark-results, .benchmark-notes { padding: 16px; }
+  .benchmark-table { font-size: 0.82rem; }
+}

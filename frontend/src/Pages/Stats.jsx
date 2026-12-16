@@ -14,7 +14,7 @@ const LABELS = {
   connected_users: ['Users online', ''],
   total_messages: ['Messages stored', ''],
   messages_per_sec: ['Messages per second', '/s'],
-  avg_latency_ms: ['Your average send time', ' ms'], // measured on this device
+  avg_latency_ms: ['Average send latency', ' ms'], // measured on this device
   uptime_s: ['Server uptime', ' s'],
 }
 const HISTORY = 60
@@ -55,11 +55,12 @@ export default function Stats() {
         {!stats && !error && <p className="hint">Waiting for the server…</p>}
         {stats && (
           <>
+            <p className="hint">Average send latency measures the time from sending a message until the server confirms it, using this device's recent sends.</p>
             <dl className="tiles">
-              {Object.entries(LABELS).filter(([k]) => stats[k] != null).map(([k, [label, unit]]) => (
+              {Object.entries(LABELS).filter(([k]) => k === 'avg_latency_ms' || stats[k] != null).map(([k, [label, unit]]) => (
                 <div className="tile" key={k}>
                   <dt>{label}</dt>
-                  <dd>{stats[k]}<small>{unit}</small></dd>
+                  <dd>{stats[k] ?? '—'}<small>{unit}</small></dd>
                 </div>
               ))}
             </dl>
