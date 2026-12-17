@@ -233,3 +233,7 @@ input:focus, textarea:focus { outline: none; border-color: var(--ink-3); box-sha
   .network-intro, .benchmark-progress, .benchmark-results, .benchmark-notes { padding: 16px; }
   .benchmark-table { font-size: 0.82rem; }
 }
+
+.msg-actions { display: flex; gap: 10px; justify-content: flex-end; font-size: 0.75rem; }
+.msg-actions button { border: 0; background: none; color: inherit; text-decoration: underline; padding: 2px 0; }
+.dialog li { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }

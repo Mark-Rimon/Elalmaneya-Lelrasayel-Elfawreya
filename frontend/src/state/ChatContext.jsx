@@ -53,6 +53,20 @@ function reducer(state, a) {
           : state.unread,
       }
     }
+    case 'changed': { // a message was edited, or deleted when content is null
+      const apply = (m) => (m?.message_id !== a.message_id ? m : a.content === null ? null : { ...m, content: a.content })
+      return {
+        ...state,
+        messages: { ...state.messages, [a.chatroom_id]: (state.messages[a.chatroom_id] ?? []).map(apply).filter(Boolean) },
+        rooms: state.rooms.map((r) => (r.chatroom_id === a.chatroom_id ? { ...r, last_message: apply(r.last_message) } : r)),
+      }
+    }
+    case 'reconcile': { // replace the newest window, so offline edits and deletes show up
+      const min = a.rows.length === 200 ? a.rows[0].message_id : 0
+      const max = a.rows.length ? a.rows[a.rows.length - 1].message_id : a.after
+      const outside = (state.messages[a.roomId] ?? []).filter((m) => m.message_id < min || m.message_id > max)
+      return { ...state, messages: { ...state.messages, [a.roomId]: mergeById(outside, a.rows) } }
+    }
     case 'read':
       return state.unread[a.roomId] ? { ...state, unread: { ...state.unread, [a.roomId]: 0 } } : state
     case 'pending_add':
@@ -103,6 +117,7 @@ export function ChatProvider({ children }) {
     syncedRef.current[roomId] = rows.length ? rows[rows.length - 1].message_id : after ?? 0
     if (rows.length) merge(roomId, rows, countUnread)
     else if (!stateRef.current.messages[roomId]) dispatch({ type: 'merge', roomId, messages: [], meId: user.user_id, countUnread: false })
+    if (after !== undefined) dispatch({ type: 'reconcile', roomId, after, rows: await api.getMessages(roomId) })
   }, [merge, user.user_id])
 
   const syncAll = useCallback(async () => {
@@ -151,6 +166,8 @@ export function ChatProvider({ children }) {
         if (!stateRef.current.rooms.some((r) => r.chatroom_id === m.chatroom_id)) syncAll().catch(() => {})
         merge(m.chatroom_id, [m], true)
       }),
+      api.on('message_changed', (change) => dispatch({ type: 'changed', ...change })),
+      api.on('rooms_changed', () => syncAll().catch(() => {})),
       api.on('chatroom_added', (room) => {
         dispatch({ type: 'room_added', room })
         syncRoom(room.chatroom_id, false).catch(() => {})

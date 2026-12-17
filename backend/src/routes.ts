@@ -12,9 +12,10 @@ import { io } from './definition.js';
 import { prepSQL } from './handleSQL.js';
 import { authenticate_session } from './authentication.js';
 import { log_out, log_all_out } from './session_control.js';
-import { register_new_user, edit_user, change_password } from './user_functionality.js';
-import { create_chatroom, add_chatroom_member } from './chatroom_functionality.js';
-import { send_message } from './message_functionality.js';
+import { register_new_user, edit_user, change_password, delete_user } from './user_functionality.js';
+import { create_chatroom, add_chatroom_member
+       , edit_chatroom, delete_chatroom, set_chatroom_admin } from './chatroom_functionality.js';
+import { send_message, edit_message, delete_message } from './message_functionality.js';
 import { add_stream, close_streams, deliver_message, send_to_user, build_stats } from './realtime.js';
 import type { User, MessageDetails } from './interfaces.js';
 
@@ -164,6 +165,15 @@ router.post('/api/me/password', handle(async (req, res) => {
     res.json({ ok : true });
 }));
 
+router.delete('/api/me', handle(async (req, res) => {
+    const { user_id, user } = require_session(req);
+    await delete_user(user.username, String(req.body?.password ?? ''));
+    close_streams(user_id);
+    io.in(`user:${user_id}`).disconnectSockets(true);
+    res.clearCookie('remember_me');
+    res.json({ ok : true });
+}));
+
 router.get('/api/users/search', handle((req, res) => {
     const { user_id } = require_session(req);
     //escape % and _ so they are searched for literally
@@ -247,4 +257,65 @@ router.get('/api/events', handle((req, res) => {
 router.get('/api/stats', handle((req, res) => {
     require_session(req);
     res.json(build_stats());
+}));
+
+/*
+---MANAGE CHATROOMS AND MESSAGES---
+*/
+function notify(chatroom_id : number, event : string, data : unknown) : void {
+    const members = prepSQL('get_chatroom_members.sql').all({ chatroom_id }) as { user_id : number }[];
+    members.forEach(member => send_to_user(member.user_id, event, data));
+}
+
+router.patch('/api/chatrooms/:id', handle((req, res) => {
+    const { token, user } = require_session(req);
+    const id = Number(req.params.id);
+    edit_chatroom(user.username, token, id, { name : req.body?.name, bio : req.body?.bio });
+    notify(id, 'rooms_changed', {});
+    res.json({ ok : true });
+}));
+
+router.put('/api/chatrooms/:id/admins', handle((req, res) => {
+    const { token, user } = require_session(req);
+    const id = Number(req.params.id);
+    set_chatroom_admin(user.username, token, id, String(req.body?.username ?? ''), req.body?.admin ? 1 : 0);
+    notify(id, 'rooms_changed', {});
+    res.json({ ok : true });
+}));
+
+router.delete('/api/chatrooms/:id', handle((req, res) => {
+    const { token, user } = require_session(req);
+    const id = Number(req.params.id);
+    //read the members before they are deleted with the room
+    const members = prepSQL('get_chatroom_members.sql').all({ chatroom_id : id }) as { user_id : number }[];
+    delete_chatroom(user.username, token, id);
+    members.forEach(member => send_to_user(member.user_id, 'rooms_changed', {}));
+    io.socketsLeave(`chatroom:${id}`);
+    res.json({ ok : true });
+}));
+
+//only the sender may change a message
+function own_message(req : Request) : MessageDetails {
+    const { user_id } = require_session(req);
+    const message = prepSQL('get_message_details.sql')
+        .get({ message_id : Number(req.params.id) }) as MessageDetails | undefined;
+    if (!message || message.sender_id !== user_id) throw new HttpError(403, 'Not your message.');
+    require_member(message.chatroom_id, user_id);
+    return message;
+}
+
+router.patch('/api/messages/:id', handle((req, res) => {
+    const { message_id, chatroom_id } = own_message(req);
+    const content = String(req.body?.content ?? '').trim();
+    if (!content) throw new HttpError(400, 'Message cannot be empty.');
+    edit_message({ message_id, new_content : content });
+    notify(chatroom_id, 'message_changed', { message_id, chatroom_id, content });
+    res.json({ ok : true });
+}));
+
+router.delete('/api/messages/:id', handle((req, res) => {
+    const { message_id, chatroom_id } = own_message(req);
+    delete_message({ message_id });
+    notify(chatroom_id, 'message_changed', { message_id, chatroom_id, content : null });
+    res.json({ ok : true });
 }));

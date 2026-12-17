@@ -328,6 +328,12 @@ export const api = {
   async changePassword(old_password, new_password) {
     await request('POST', '/api/me/password', { old_password, new_password })
   },
+  deleteAccount: (password) => request('DELETE', '/api/me', { password }),
+  editChatroom: (id, changes) => request('PATCH', `/api/chatrooms/${id}`, changes),
+  deleteChatroom: (id) => request('DELETE', `/api/chatrooms/${id}`),
+  setAdmin: (id, username, admin) => request('PUT', `/api/chatrooms/${id}/admins`, { username, admin }),
+  editMessage: (id, content) => request('PATCH', `/api/messages/${id}`, { content }),
+  deleteMessage: (id) => request('DELETE', `/api/messages/${id}`),
   async searchUsers(q) {
     return request('GET', `/api/users/search?q=${encodeURIComponent(q)}`)
   },
@@ -374,6 +380,8 @@ export const api = {
       const listen = (name, fn) => stream.addEventListener(name, (e) => fn(JSON.parse(e.data)))
       listen('new_message', (m) => bus.emit('new_message', normalizeMessage(m)))
       listen('chatroom_added', (room) => bus.emit('chatroom_added', room))
+      listen('message_changed', (c) => bus.emit('message_changed', c))
+      listen('rooms_changed', () => bus.emit('rooms_changed'))
       listen('server_stats', (s) => bus.emit('stats', withLatency(s)))
       return
     }
@@ -383,6 +391,8 @@ export const api = {
     socket.on('disconnect', () => bus.emit('connection', false))
     socket.on('new_message', (m) => bus.emit('new_message', normalizeMessage(m)))
     socket.on('chatroom_added', (room) => bus.emit('chatroom_added', room))
+    socket.on('message_changed', (c) => bus.emit('message_changed', c))
+    socket.on('rooms_changed', () => bus.emit('rooms_changed'))
     socket.on('server_stats', (s) => bus.emit('stats', withLatency(s)))
   },
   disconnect() {

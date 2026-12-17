@@ -5,6 +5,8 @@ import { useAuth } from '../state/AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 import Composer from './Composer.jsx'
 import Dialog from './Dialog.jsx'
+import ManageRoomDialog from './ManageRoomDialog.jsx'
+import MessageActions from './MessageActions.jsx'
 import MemberPicker from './MemberPicker.jsx'
 import { IconBack, IconDown, IconUserPlus } from './Icons.jsx'
 import { dayLabel, formatTime, sameDay } from '../lib/format.js'
@@ -14,6 +16,7 @@ export default function MessagePane({ roomId }) {
   const { rooms, roomsLoaded, messages, pending, connected, send, retry, discard, openRoom } = useChat()
   const { user } = useAuth()
   const [adding, setAdding] = useState(false)
+  const [managing, setManaging] = useState(false)
   const listRef = useRef(null)
   const stickRef = useRef(true) // true while the reader is at the bottom
   const [showJump, setShowJump] = useState(false)
@@ -76,6 +79,7 @@ export default function MessagePane({ roomId }) {
           <p>{memberCount ? room.members.map((u) => u.nickname || u.username).join(', ') : room.bio}</p>
         </div>
         <button type="button" className="icon-btn" onClick={() => setAdding(true)} aria-label="Add people"><IconUserPlus /></button>
+        <button type="button" className="btn" onClick={() => setManaging(true)}>Manage</button>
       </header>
 
       <div className="log" ref={listRef} onScroll={onScroll} role="log" aria-live="polite" aria-label="Messages">
@@ -89,6 +93,7 @@ export default function MessagePane({ roomId }) {
               <span className="msg-author">{mine ? 'You' : (m.sender_nickname || m.sender_username || 'Someone')}</span>
               <p>{m.content}</p>
               <time dateTime={m.sent_at}>{formatTime(m.sent_at)}</time>
+              {mine && <MessageActions message={m} />}
             </div>
           )
         })}
@@ -116,6 +121,7 @@ export default function MessagePane({ roomId }) {
 
       <Composer onSend={(text) => send(roomId, text)} />
 
+      {managing && <ManageRoomDialog room={room} onClose={() => setManaging(false)} />}
       {adding && <AddPeopleDialog room={room} onClose={() => setAdding(false)} />}
     </div>
   )

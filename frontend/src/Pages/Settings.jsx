@@ -41,6 +41,20 @@ export default function Settings() {
     }
   }
 
+  const [deletePw, setDeletePw] = useState('')
+  const [deleteMsg, setDeleteMsg] = useState(null)
+  async function removeAccount(e) {
+    e.preventDefault()
+    if (!window.confirm('Delete your account permanently?')) return
+    try {
+      await api.deleteAccount(deletePw)
+      setUser(null)
+      navigate('/login', { replace: true })
+    } catch (err) {
+      setDeleteMsg({ ok: false, text: err.message })
+    }
+  }
+
   async function out(all) {
     await logout(all)
     navigate('/login', { replace: true })
@@ -103,6 +117,15 @@ export default function Settings() {
             </label>
           </section>
         )}
+
+        <form className="card form" onSubmit={removeAccount}>
+          <h2>Delete account</h2>
+          <label>Current password
+            <input type="password" value={deletePw} onChange={(e) => setDeletePw(e.target.value)} autoComplete="current-password" required />
+          </label>
+          {note(deleteMsg)}
+          <button className="btn btn-danger">Delete account</button>
+        </form>
 
         <section className="card form">
           <h2>Session</h2>
